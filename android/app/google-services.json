@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "888088480247",
+    "project_id": "health-wellness-e585a",
+    "storage_bucket": "health-wellness-e585a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:888088480247:android:078dc4f7b218f4e282c6f2",
+        "android_client_info": {
+          "package_name": "com.healthwellness.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-ETdsoHcZeIGmPV963TB9lKlvKVfzS70"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
