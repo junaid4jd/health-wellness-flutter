@@ -5,6 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/appointment_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/appointment_model.dart';
+import '../../models/user_model.dart';
+import '../chat/chat_screen.dart';
 import 'book_appointment_screen.dart';
 
 class AppointmentsScreen extends StatefulWidget {
@@ -21,7 +23,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _loadAppointments();
   }
 
@@ -35,9 +37,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   @override
   Widget build(BuildContext context) {
     final appointmentProvider = context.watch<AppointmentProvider>();
+    final pendingAppointments = appointmentProvider.pendingAppointments;
     final upcomingAppointments = appointmentProvider.upcomingAppointments;
     final completedAppointments = appointmentProvider.completedAppointments;
-    final cancelledAppointments = appointmentProvider.cancelledAppointments;
+    final rejectedAppointments = appointmentProvider.rejectedAppointments;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,10 +50,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           indicatorColor: Colors.white,
+          isScrollable: true,
           tabs: [
-            Tab(text: 'Upcoming (${upcomingAppointments.length})'),
+            Tab(text: 'Pending (${pendingAppointments.length})'),
+            Tab(text: 'Approved (${upcomingAppointments.length})'),
             Tab(text: 'Completed (${completedAppointments.length})'),
-            Tab(text: 'Cancelled (${cancelledAppointments.length})'),
+            Tab(text: 'Rejected (${rejectedAppointments.length})'),
           ],
         ),
       ),
@@ -59,9 +64,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
           : TabBarView(
               controller: _tabController,
               children: [
-                _buildAppointmentsList(upcomingAppointments, 'upcoming'),
+                _buildAppointmentsList(pendingAppointments, 'pending'),
+                _buildAppointmentsList(upcomingAppointments, 'approved'),
                 _buildAppointmentsList(completedAppointments, 'completed'),
-                _buildAppointmentsList(cancelledAppointments, 'cancelled'),
+                _buildAppointmentsList(rejectedAppointments, 'rejected'),
               ],
             ),
       floatingActionButton: FloatingActionButton.extended(
@@ -108,9 +114,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   }
 
   Widget _buildAppointmentCard(AppointmentModel appointment) {
-    final isUpcoming = appointment.status == 'upcoming';
+    final isPending = appointment.status == 'pending';
+    final isApproved = appointment.status == 'approved';
     final isCompleted = appointment.status == 'completed';
-    final isCancelled = appointment.status == 'cancelled';
+    final isRejected = appointment.status == 'rejected';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -124,11 +131,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                 topLeft: Radius.circular(16),
                 topRight: Radius.circular(16),
               ),
-              color: isUpcoming
+              color: isPending
                   ? Colors.blue.shade50
-                  : isCompleted
+                  : isApproved
                       ? Colors.green.shade50
-                      : Colors.red.shade50,
+                      : isCompleted
+                          ? Colors.green.shade50
+                          : Colors.red.shade50,
             ),
             child: Row(
               children: [
@@ -198,29 +207,31 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                 const SizedBox(height: 12),
                 _buildInfoRow(
                     Icons.location_on, 'Location', appointment.location),
-                if (isUpcoming) ...[
+                if (isApproved || isCompleted) ...[
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _rescheduleAppointment(appointment),
-                          icon: const Icon(Icons.edit_calendar),
-                          label: const Text('Reschedule'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _cancelAppointment(appointment),
-                          icon: const Icon(Icons.cancel),
-                          label: const Text('Cancel'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
-                          ),
-                        ),
-                      ),
-                    ],
+                  ElevatedButton(
+                    onPressed: () => _startChat(appointment),
+                    child: const Text('Start Chat'),
+                  ),
+                ],
+                if (isPending) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Waiting for doctor\'s approval',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+                if (isRejected) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Appointment rejected by doctor',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade600,
+                    ),
                   ),
                 ],
               ],
@@ -260,11 +271,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
 
   Color _getStatusColor(String status) {
     switch (status) {
-      case 'upcoming':
+      case 'pending':
         return Colors.blue;
+      case 'approved':
+        return Colors.green;
       case 'completed':
         return Colors.green;
-      case 'cancelled':
+      case 'rejected':
         return Colors.red;
       default:
         return Colors.grey;
@@ -276,31 +289,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
       context,
       MaterialPageRoute(
         builder: (context) => const BookAppointmentScreen(),
-      ),
-    );
-  }
-
-  void _rescheduleAppointment(AppointmentModel appointment) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reschedule Appointment'),
-        content: Text('Reschedule appointment with ${appointment.doctorName}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reschedule feature coming soon')),
-              );
-            },
-            child: const Text('Confirm'),
-          ),
-        ],
       ),
     );
   }
@@ -343,6 +331,25 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
         );
       }
     }
+  }
+
+  void _startChat(AppointmentModel appointment) {
+    // Create a minimal user model for the doctor
+    final doctorUser = UserModel(
+      uid: appointment.doctorId ?? '',
+      email:
+          '${appointment.doctorName.toLowerCase().replaceAll(' ', '.')}@example.com',
+      name: appointment.doctorName,
+      role: 'doctor',
+      createdAt: DateTime.now(),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatScreen(otherUser: doctorUser),
+      ),
+    );
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:health_wellness/firebase_options.dart';
 import 'package:health_wellness/app.dart';
 import 'package:health_wellness/providers/auth_provider.dart';
 import 'package:health_wellness/providers/medicine_provider.dart';
@@ -15,11 +16,23 @@ import 'package:health_wellness/core/services/notification_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
-  await Firebase.initializeApp();
+  try {
+    // Initialize Firebase with options
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    print('Firebase initialization error: $e');
+    // Continue anyway - app can still work in offline mode or without Firebase features
+  }
 
-  // Initialize NotificationService
-  await NotificationService().initialize();
+  try {
+    // Initialize NotificationService
+    await NotificationService().initialize();
+  } catch (e) {
+    print('Notification service initialization error: $e');
+    // Continue anyway - notifications are not critical for app startup
+  }
 
   runApp(const MyApp());
 }

@@ -5,6 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/appointment_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/appointment_model.dart';
+import '../../models/user_model.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Add this import
 
 class BookAppointmentScreen extends StatefulWidget {
   const BookAppointmentScreen({Key? key}) : super(key: key);
@@ -15,16 +17,21 @@ class BookAppointmentScreen extends StatefulWidget {
 
 class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _doctorNameController = TextEditingController();
   final _locationController = TextEditingController();
   final _notesController = TextEditingController();
   final _reasonController = TextEditingController();
+  final _patientNameController = TextEditingController();
+  final _patientEmailController = TextEditingController();
 
+  String? _selectedDoctorId;
+  String? _selectedDoctorName;
   String _selectedSpecialty = 'General Physician';
   String _selectedType = 'Check-up';
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 10, minute: 0);
   bool _isLoading = false;
+  bool _loadingDoctors = true;
+  List<UserModel> _doctors = [];
 
   final List<String> _specialties = [
     'General Physician',
@@ -50,11 +57,39 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadDoctors();
+  }
+
+  Future<void> _loadDoctors() async {
+    try {
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'doctor')
+          .get();
+
+      setState(() {
+        _doctors = querySnapshot.docs
+            .map((doc) => UserModel.fromMap(doc.data()))
+            .toList();
+        _loadingDoctors = false;
+      });
+    } catch (e) {
+      print('Error loading doctors: $e');
+      setState(() {
+        _loadingDoctors = false;
+      });
+    }
+  }
+
+  @override
   void dispose() {
-    _doctorNameController.dispose();
     _locationController.dispose();
     _notesController.dispose();
     _reasonController.dispose();
+    _patientNameController.dispose();
+    _patientEmailController.dispose();
     super.dispose();
   }
 
@@ -110,12 +145,12 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Doctor Name
+            // Patient Name
             TextFormField(
-              controller: _doctorNameController,
+              controller: _patientNameController,
               decoration: InputDecoration(
-                labelText: 'Doctor Name',
-                hintText: 'e.g., Dr. John Smith',
+                labelText: 'Patient Name',
+                hintText: 'e.g., John Doe',
                 prefixIcon: const Icon(Icons.person),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -123,11 +158,59 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return 'Please enter doctor name';
+                  return 'Please enter patient name';
                 }
                 return null;
               },
             ),
+            const SizedBox(height: 16),
+
+            // Patient Email
+            TextFormField(
+              controller: _patientEmailController,
+              decoration: InputDecoration(
+                labelText: 'Patient Email',
+                hintText: 'e.g., johndoe@example.com',
+                prefixIcon: const Icon(Icons.email),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please enter patient email';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Doctor Dropdown
+            _loadingDoctors
+                ? const Center(child: CircularProgressIndicator())
+                : DropdownButtonFormField<String>(
+                    value: _selectedDoctorName,
+                    decoration: InputDecoration(
+                      labelText: 'Doctor',
+                      prefixIcon: const Icon(Icons.person),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    items: _doctors
+                        .map((doctor) => DropdownMenuItem(
+                              value: doctor.name,
+                              child: Text(doctor.name),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedDoctorName = value;
+                        _selectedDoctorId =
+                            _doctors.firstWhere((doc) => doc.name == value).id;
+                      });
+                    },
+                  ),
             const SizedBox(height: 16),
 
             // Specialty Dropdown
@@ -324,21 +407,21 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                 ),
                 child: _isLoading
                     ? const SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor:
-                    AlwaysStoppedAnimation<Color>(Colors.white),
-                  ),
-                )
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
                     : const Text(
-                  'Book Appointment',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                        'Book Appointment',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 16),
@@ -399,13 +482,21 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       return;
     }
 
-    final user = context
-        .read<AuthProvider>()
-        .currentUser;
+    final user = context.read<AuthProvider>().currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please login to book appointment'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    if (_selectedDoctorId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a doctor'),
           backgroundColor: Colors.red,
         ),
       );
@@ -421,21 +512,20 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       id: '',
       // Will be auto-generated by Firestore
       userId: user.id,
-      doctorName: _doctorNameController.text.trim(),
+      doctorId: _selectedDoctorId,
+      doctorName: _selectedDoctorName ?? '',
+      patientName: _patientNameController.text.trim(),
+      patientEmail: _patientEmailController.text.trim(),
       specialty: _selectedSpecialty,
       date: _selectedDate,
       time: _selectedTime.format(context),
-      status: 'upcoming',
+      status: 'pending',
       type: _selectedType,
       location: _locationController.text.trim(),
-      reason: _reasonController.text
-          .trim()
-          .isEmpty
+      reason: _reasonController.text.trim().isEmpty
           ? null
           : _reasonController.text.trim(),
-      notes: _notesController.text
-          .trim()
-          .isEmpty
+      notes: _notesController.text.trim().isEmpty
           ? null
           : _notesController.text.trim(),
       createdAt: DateTime.now(),
@@ -443,7 +533,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
 
     // Book appointment
     final success =
-    await context.read<AppointmentProvider>().bookAppointment(appointment);
+        await context.read<AppointmentProvider>().bookAppointment(appointment);
 
     setState(() {
       _isLoading = false;
@@ -455,77 +545,72 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (context) =>
-              AlertDialog(
-                icon: Icon(
-                  Icons.check_circle,
-                  color: Colors.green,
-                  size: 64,
+          builder: (context) => AlertDialog(
+            icon: Icon(
+              Icons.check_circle,
+              color: Colors.green,
+              size: 64,
+            ),
+            title: const Text('Appointment Booked!'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Your appointment with $_selectedDoctorName has been scheduled.',
+                  textAlign: TextAlign.center,
                 ),
-                title: const Text('Appointment Booked!'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Your appointment with ${_doctorNameController
-                          .text} has been scheduled.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[100],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.calendar_today, size: 16),
-                              const SizedBox(width: 8),
-                              Text(
-                                DateFormat('MMMM d, yyyy').format(
-                                    _selectedDate),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(Icons.access_time, size: 16),
-                              const SizedBox(width: 8),
-                              Text(
-                                _selectedTime.format(context),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
+                          const Icon(Icons.calendar_today, size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            DateFormat('MMMM d, yyyy').format(_selectedDate),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.access_time, size: 16),
+                          const SizedBox(width: 8),
+                          Text(
+                            _selectedTime.format(context),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context); // Close dialog
-                      Navigator.pop(context); // Go back to appointments screen
-                    },
-                    child: const Text('View Appointments'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context); // Close dialog
-                      Navigator.pop(context); // Go back to appointments screen
-                    },
-                    child: const Text('Done'),
-                  ),
-                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(context); // Go back to appointments screen
+                },
+                child: const Text('View Appointments'),
               ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context); // Close dialog
+                  Navigator.pop(context); // Go back to appointments screen
+                },
+                child: const Text('Done'),
+              ),
+            ],
+          ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

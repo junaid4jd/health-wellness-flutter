@@ -569,6 +569,42 @@ class FirestoreService {
     }
   }
 
+  // Approve appointment (for doctors)
+  Future<void> approveAppointment(String userId, String appointmentId) async {
+    try {
+      await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(userId)
+          .collection('appointments')
+          .doc(appointmentId)
+          .update({
+        'status': 'approved',
+        'respondedAt': Timestamp.now(),
+        'updatedAt': Timestamp.now(),
+      });
+    } catch (e) {
+      throw Exception('Failed to approve appointment: $e');
+    }
+  }
+
+  // Reject appointment (for doctors)
+  Future<void> rejectAppointment(String userId, String appointmentId) async {
+    try {
+      await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(userId)
+          .collection('appointments')
+          .doc(appointmentId)
+          .update({
+        'status': 'rejected',
+        'respondedAt': Timestamp.now(),
+        'updatedAt': Timestamp.now(),
+      });
+    } catch (e) {
+      throw Exception('Failed to reject appointment: $e');
+    }
+  }
+
   // ==================== DOCTOR REQUESTS (ADMIN) ====================
 
   // Get pending doctor requests

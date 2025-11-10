@@ -8,13 +8,16 @@ class AppointmentModel {
   final String specialty;
   final DateTime date;
   final String time;
-  final String status; // upcoming, completed, cancelled
+  final String status; // pending, approved, rejected, completed, cancelled
   final String type; // check-up, follow-up, consultation, emergency
   final String location;
   final String? notes;
   final String? reason;
+  final String? patientName;
+  final String? patientEmail;
   final DateTime createdAt;
   final DateTime? updatedAt;
+  final DateTime? respondedAt;
 
   AppointmentModel({
     required this.id,
@@ -29,8 +32,11 @@ class AppointmentModel {
     required this.location,
     this.notes,
     this.reason,
+    this.patientName,
+    this.patientEmail,
     required this.createdAt,
     this.updatedAt,
+    this.respondedAt,
   });
 
   // Convert to map for Firestore
@@ -47,8 +53,12 @@ class AppointmentModel {
       'location': location,
       'notes': notes,
       'reason': reason,
+      'patientName': patientName,
+      'patientEmail': patientEmail,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
+      'respondedAt':
+          respondedAt != null ? Timestamp.fromDate(respondedAt!) : null,
     };
   }
 
@@ -62,14 +72,19 @@ class AppointmentModel {
       specialty: map['specialty'] ?? '',
       date: (map['date'] as Timestamp).toDate(),
       time: map['time'] ?? '',
-      status: map['status'] ?? 'upcoming',
+      status: map['status'] ?? 'pending',
       type: map['type'] ?? '',
       location: map['location'] ?? '',
       notes: map['notes'],
       reason: map['reason'],
+      patientName: map['patientName'],
+      patientEmail: map['patientEmail'],
       createdAt: (map['createdAt'] as Timestamp).toDate(),
       updatedAt: map['updatedAt'] != null
           ? (map['updatedAt'] as Timestamp).toDate()
+          : null,
+      respondedAt: map['respondedAt'] != null
+          ? (map['respondedAt'] as Timestamp).toDate()
           : null,
     );
   }
@@ -88,8 +103,11 @@ class AppointmentModel {
     String? location,
     String? notes,
     String? reason,
+    String? patientName,
+    String? patientEmail,
     DateTime? createdAt,
     DateTime? updatedAt,
+    DateTime? respondedAt,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -104,8 +122,11 @@ class AppointmentModel {
       location: location ?? this.location,
       notes: notes ?? this.notes,
       reason: reason ?? this.reason,
+      patientName: patientName ?? this.patientName,
+      patientEmail: patientEmail ?? this.patientEmail,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      respondedAt: respondedAt ?? this.respondedAt,
     );
   }
 }

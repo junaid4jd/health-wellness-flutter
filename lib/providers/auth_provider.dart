@@ -34,11 +34,15 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      print('AuthProvider: Initializing...');
       _currentUser = await _authService.getCurrentUserData();
+      print('AuthProvider: User data loaded: ${_currentUser?.email}');
     } catch (e) {
+      print('AuthProvider: Error loading user data: $e');
       _errorMessage = 'Failed to load user data';
     } finally {
       _isLoading = false;
+      print('AuthProvider: Initialization complete. Loading: $_isLoading');
       notifyListeners();
     }
   }

@@ -4,6 +4,7 @@ import 'package:health_wellness/core/theme/app_theme.dart';
 import 'package:health_wellness/providers/auth_provider.dart';
 import 'package:health_wellness/screens/splash/splash_screen.dart';
 import 'package:health_wellness/screens/onboarding/onboarding_screen.dart';
+import 'package:health_wellness/screens/onboarding/welcome_screen.dart';
 import 'package:health_wellness/screens/auth/login_screen.dart';
 import 'package:health_wellness/screens/auth/register_screen.dart';
 import 'package:health_wellness/screens/auth/role_selection_screen.dart';
@@ -26,13 +27,15 @@ class HealthWellnessApp extends StatelessWidget {
           themeMode: authProvider.currentUser?.settings?.darkMode == true
               ? ThemeMode.dark
               : ThemeMode.light,
-          home: _getInitialScreen(authProvider),
+          initialRoute: '/',
           routes: {
-            '/splash': (context) => const SplashScreen(),
+            '/': (context) => const SplashScreen(),
+            '/welcome': (context) => const WelcomeScreen(),
             '/onboarding': (context) => const OnboardingScreen(),
             '/role-selection': (context) => const RoleSelectionScreen(),
             '/login': (context) => const LoginScreen(),
             '/register': (context) => const RegisterScreen(),
+            '/home': (context) => _getHomeScreen(authProvider),
             '/patient-home': (context) => const PatientHomeScreen(),
             '/doctor-home': (context) => const DoctorHomeScreen(),
             '/admin-home': (context) => const AdminHomeScreen(),
@@ -42,15 +45,10 @@ class HealthWellnessApp extends StatelessWidget {
     );
   }
 
-  Widget _getInitialScreen(AuthProvider authProvider) {
-    // Show splash screen while loading
-    if (authProvider.isLoading) {
-      return const SplashScreen();
-    }
-
-    // If user is not authenticated, show onboarding/login
+  Widget _getHomeScreen(AuthProvider authProvider) {
+    // If user is not authenticated, show login
     if (!authProvider.isAuthenticated) {
-      return const OnboardingScreen();
+      return const LoginScreen();
     }
 
     // Route based on user role

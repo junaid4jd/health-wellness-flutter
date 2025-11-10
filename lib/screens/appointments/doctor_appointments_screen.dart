@@ -23,7 +23,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _loadAppointments();
   }
 
@@ -42,19 +42,10 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
     final appointmentProvider = context.watch<AppointmentProvider>();
 
     // For doctors, we need to get appointments where doctorId matches or doctorName matches
-    final allAppointments = appointmentProvider.appointments;
-    final upcomingAppointments = allAppointments
-        .where((a) => a.status == 'upcoming' && a.date.isAfter(DateTime.now()))
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
-    final completedAppointments = allAppointments
-        .where((a) => a.status == 'completed')
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    final cancelledAppointments = allAppointments
-        .where((a) => a.status == 'cancelled')
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final pendingAppointments = appointmentProvider.pendingAppointments;
+    final upcomingAppointments = appointmentProvider.upcomingAppointments;
+    final completedAppointments = appointmentProvider.completedAppointments;
+    final rejectedAppointments = appointmentProvider.rejectedAppointments;
 
     return Scaffold(
       appBar: AppBar(
@@ -64,10 +55,12 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           indicatorColor: Colors.white,
+          isScrollable: true,
           tabs: [
-            Tab(text: 'Upcoming (${upcomingAppointments.length})'),
+            Tab(text: 'Pending (${pendingAppointments.length})'),
+            Tab(text: 'Approved (${upcomingAppointments.length})'),
             Tab(text: 'Completed (${completedAppointments.length})'),
-            Tab(text: 'Cancelled (${cancelledAppointments.length})'),
+            Tab(text: 'Rejected (${rejectedAppointments.length})'),
           ],
         ),
       ),
@@ -76,10 +69,11 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
           : TabBarView(
         controller: _tabController,
         children: [
-          _buildAppointmentsList(upcomingAppointments, 'upcoming'),
-          _buildAppointmentsList(completedAppointments, 'completed'),
-          _buildAppointmentsList(cancelledAppointments, 'cancelled'),
-        ],
+                _buildAppointmentsList(pendingAppointments, 'pending'),
+                _buildAppointmentsList(upcomingAppointments, 'approved'),
+                _buildAppointmentsList(completedAppointments, 'completed'),
+                _buildAppointmentsList(rejectedAppointments, 'rejected'),
+              ],
       ),
     );
   }
@@ -92,7 +86,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              status == 'upcoming' ? Icons.event_available : Icons.event_busy,
+              status == 'pending' ? Icons.event_available : Icons.event_busy,
               size: 80,
               color: Colors.grey.shade400,
             ),
@@ -121,6 +115,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
   Widget _buildAppointmentCard(AppointmentModel appointment) {
     final isUpcoming = appointment.status == 'upcoming';
     final isCompleted = appointment.status == 'completed';
+    final isPending = appointment.status == 'pending';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -138,7 +133,9 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
                   ? Colors.blue.shade50
                   : isCompleted
                   ? Colors.green.shade50
-                  : Colors.red.shade50,
+                      : isPending
+                          ? Colors.yellow.shade50
+                          : Colors.red.shade50,
             ),
             child: Row(
               children: [
@@ -209,6 +206,34 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
                   const SizedBox(height: 12),
                   _buildInfoRow(
                       Icons.description, 'Reason', appointment.reason!),
+                ],
+                if (isPending) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _approveAppointment(appointment),
+                          icon: const Icon(Icons.check),
+                          label: const Text('Approve'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.green,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _rejectAppointment(appointment),
+                          icon: const Icon(Icons.cancel),
+                          label: const Text('Reject'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
                 if (isUpcoming) ...[
                   const SizedBox(height: 16),
@@ -299,7 +324,9 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
         return Colors.blue;
       case 'completed':
         return Colors.green;
-      case 'cancelled':
+      case 'pending':
+        return Colors.yellow;
+      case 'rejected':
         return Colors.red;
       default:
         return Colors.grey;
@@ -400,6 +427,82 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen>
               success
                   ? 'Appointment cancelled'
                   : 'Failed to cancel appointment',
+            ),
+            backgroundColor: success ? Colors.green : Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _approveAppointment(AppointmentModel appointment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Approve Appointment'),
+        content:
+            const Text('Are you sure you want to approve this appointment?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+            child: const Text('Approve'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final success = await context
+          .read<AppointmentProvider>()
+          .approveAppointment(appointment.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              success ? 'Appointment approved' : 'Failed to update appointment',
+            ),
+            backgroundColor: success ? Colors.green : Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _rejectAppointment(AppointmentModel appointment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reject Appointment'),
+        content:
+            const Text('Are you sure you want to reject this appointment?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child:
+                const Text('Yes, Reject', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final success = await context
+          .read<AppointmentProvider>()
+          .rejectAppointment(appointment.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              success ? 'Appointment rejected' : 'Failed to update appointment',
             ),
             backgroundColor: success ? Colors.green : Colors.red,
           ),

@@ -21,9 +21,19 @@ class AppointmentProvider extends ChangeNotifier {
 
   List<AppointmentModel> get upcomingAppointments {
     return _appointments
-        .where((a) => a.status == 'upcoming' && a.date.isAfter(DateTime.now()))
+        .where((a) => a.status == 'approved' && a.date.isAfter(DateTime.now()))
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  List<AppointmentModel> get pendingAppointments {
+    return _appointments.where((a) => a.status == 'pending').toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  List<AppointmentModel> get rejectedAppointments {
+    return _appointments.where((a) => a.status == 'rejected').toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   List<AppointmentModel> get completedAppointments {
@@ -153,6 +163,34 @@ class AppointmentProvider extends ChangeNotifier {
 
     try {
       await _firestoreService.deleteAppointment(
+          _currentUser!.uid, appointmentId);
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> approveAppointment(String appointmentId) async {
+    if (_currentUser == null) return false;
+
+    try {
+      await _firestoreService.approveAppointment(
+          _currentUser!.uid, appointmentId);
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> rejectAppointment(String appointmentId) async {
+    if (_currentUser == null) return false;
+
+    try {
+      await _firestoreService.rejectAppointment(
           _currentUser!.uid, appointmentId);
       return true;
     } catch (e) {
