@@ -24,12 +24,59 @@ class AuthService {
           .doc(user.uid)
           .get();
 
-      if (!doc.exists) return null;
+      if (!doc.exists) {
+        print('User document does not exist for uid: ${user.uid}');
+        return null;
+      }
 
       return UserModel.fromMap(doc.data()!);
     } catch (e) {
       print('Error getting user data: $e');
       return null;
+    }
+  }
+
+  // Ensure user document exists in Firestore
+  Future<void> ensureUserDocumentExists() async {
+    try {
+      final user = currentUser;
+      if (user == null) {
+        throw Exception('No user logged in');
+      }
+
+      final doc = await _firestore
+          .collection(AppConstants.usersCollection)
+          .doc(user.uid)
+          .get();
+
+      if (!doc.exists) {
+        print('Creating user document for uid: ${user.uid}');
+
+        // Create a basic user document with available information
+        final userModel = UserModel(
+          uid: user.uid,
+          email: user.email ?? '',
+          name: user.displayName ?? 'User',
+          role: 'patient',
+          // Default role
+          isApproved: true,
+          // Auto-approve patients
+          settings: UserSettings(),
+          createdAt: DateTime.now(),
+        );
+
+        await _firestore
+            .collection(AppConstants.usersCollection)
+            .doc(user.uid)
+            .set(userModel.toMap());
+
+        print('User document created successfully');
+      } else {
+        print('User document already exists');
+      }
+    } catch (e) {
+      print('Error ensuring user document exists: $e');
+      throw Exception('Failed to create user document: $e');
     }
   }
 

@@ -45,11 +45,27 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   }
 
   Future<void> _loadData() async {
+    // Wait a bit for auth provider to initialize if needed
+    await Future.delayed(const Duration(milliseconds: 100));
+
+    if (!mounted) return;
+
     final userId = context.read<AuthProvider>().currentUser?.id;
     if (userId != null) {
       context.read<MedicineProvider>().loadMedicines(userId);
       context.read<HealthProvider>().loadHealthReadings(userId);
       context.read<SleepProvider>().loadSleepRecords(userId);
+    } else {
+      // If user is still null, try reloading auth
+      await context.read<AuthProvider>().reloadUser();
+      if (!mounted) return;
+
+      final retryUserId = context.read<AuthProvider>().currentUser?.id;
+      if (retryUserId != null) {
+        context.read<MedicineProvider>().loadMedicines(retryUserId);
+        context.read<HealthProvider>().loadHealthReadings(retryUserId);
+        context.read<SleepProvider>().loadSleepRecords(retryUserId);
+      }
     }
   }
 

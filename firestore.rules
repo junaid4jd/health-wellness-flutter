@@ -1,0 +1,178 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is accessing their own document
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    // Helper function to check user role
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
+    }
+    
+    function isDoctor() {
+      return isSignedIn() && getUserRole() == 'doctor';
+    }
+    
+    function isPatient() {
+      return isSignedIn() && getUserRole() == 'patient';
+    }
+    
+    // Users Collection
+    match /users/{userId} {
+      // Allow users to read their own profile
+      allow read: if isOwner(userId);
+      
+      // Allow users to create their own profile during signup
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      
+      // Allow users to update their own profile
+      allow update: if isOwner(userId);
+      
+      // Admin can read and update all user profiles
+      allow read, update: if isAdmin();
+      
+      // Doctors can read patient profiles
+      allow read: if isDoctor();
+      
+      // Prevent users from deleting their own profile (admin only)
+      allow delete: if isAdmin();
+    }
+    
+    // Medicines Collection
+    match /medicines/{medicineId} {
+      // Users can read, create, update, and delete their own medicines
+      allow read, write: if isSignedIn() && 
+                             resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && 
+                       request.resource.data.userId == request.auth.uid;
+      
+      // Doctors can read their patients' medicines
+      allow read: if isDoctor();
+    }
+    
+    // Health Readings Collection
+    match /health_readings/{readingId} {
+      // Users can read, create, update, and delete their own health readings
+      allow read, write: if isSignedIn() && 
+                             resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && 
+                       request.resource.data.userId == request.auth.uid;
+      
+      // Doctors can read their patients' health readings
+      allow read: if isDoctor();
+    }
+    
+    // Sleep Records Collection
+    match /sleep_records/{recordId} {
+      // Users can read, create, update, and delete their own sleep records
+      allow read, write: if isSignedIn() && 
+                             resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && 
+                       request.resource.data.userId == request.auth.uid;
+      
+      // Doctors can read their patients' sleep records
+      allow read: if isDoctor();
+    }
+    
+    // Appointments Collection
+    match /appointments/{appointmentId} {
+      // Patients can read their own appointments
+      allow read: if isSignedIn() && 
+                     resource.data.patientId == request.auth.uid;
+      
+      // Doctors can read their own appointments
+      allow read: if isSignedIn() && 
+                     resource.data.doctorId == request.auth.uid;
+      
+      // Patients can create appointments
+      allow create: if isSignedIn() && 
+                       request.resource.data.patientId == request.auth.uid;
+      
+      // Both patient and doctor can update appointments
+      allow update: if isSignedIn() && 
+                       (resource.data.patientId == request.auth.uid || 
+                        resource.data.doctorId == request.auth.uid);
+      
+      // Admins can read all appointments
+      allow read: if isAdmin();
+    }
+    
+    // Doctor Requests Collection (for approval workflow)
+    match /doctor_requests/{requestId} {
+      // Users can read their own doctor requests
+      allow read: if isSignedIn() && 
+                     resource.data.userId == request.auth.uid;
+      
+      // Users can create their own doctor requests
+      allow create: if isSignedIn() && 
+                       request.resource.data.userId == request.auth.uid;
+      
+      // Admins can read, update all doctor requests
+      allow read, update: if isAdmin();
+    }
+    
+    // Chats Collection
+    match /chats/{chatId} {
+      // Users can read chats they are part of
+      allow read: if isSignedIn() && 
+                     (resource.data.participants[request.auth.uid] == true);
+      
+      // Users can create chats they are part of
+      allow create: if isSignedIn() && 
+                       (request.resource.data.participants[request.auth.uid] == true);
+      
+      // Messages subcollection
+      match /messages/{messageId} {
+        // Users can read messages in chats they are part of
+        allow read: if isSignedIn() && 
+                       (get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] == true);
+        
+        // Users can create messages in chats they are part of
+        allow create: if isSignedIn() && 
+                         (get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] == true) &&
+                         request.resource.data.senderId == request.auth.uid;
+      }
+    }
+    
+    // Notifications Collection
+    match /notifications/{notificationId} {
+      // Users can read their own notifications
+      allow read: if isSignedIn() && 
+                     resource.data.userId == request.auth.uid;
+      
+      // System can create notifications (you may need to adjust this for your use case)
+      allow create: if isSignedIn();
+      
+      // Users can update their own notifications (e.g., mark as read)
+      allow update: if isSignedIn() && 
+                       resource.data.userId == request.auth.uid;
+    }
+    
+    // Emergency Contacts Collection (if stored separately)
+    match /emergency_contacts/{contactId} {
+      // Users can read, write their own emergency contacts
+      allow read, write: if isSignedIn() && 
+                             resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && 
+                       request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Default: Deny all access to any other collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

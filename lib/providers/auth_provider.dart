@@ -36,13 +36,24 @@ class AuthProvider with ChangeNotifier {
     try {
       print('AuthProvider: Initializing...');
       _currentUser = await _authService.getCurrentUserData();
+
+      // If Firebase Auth user exists but Firestore document doesn't, create it
+      if (_currentUser == null && _authService.currentUser != null) {
+        print(
+            'AuthProvider: User authenticated but no Firestore document found. Creating...');
+        await _authService.ensureUserDocumentExists();
+        _currentUser = await _authService.getCurrentUserData();
+      }
+
       print('AuthProvider: User data loaded: ${_currentUser?.email}');
+      _errorMessage = null;
     } catch (e) {
       print('AuthProvider: Error loading user data: $e');
-      _errorMessage = 'Failed to load user data';
+      _errorMessage = 'Failed to load user data: $e';
     } finally {
       _isLoading = false;
-      print('AuthProvider: Initialization complete. Loading: $_isLoading');
+      print(
+          'AuthProvider: Initialization complete. Loading: $_isLoading, User: ${_currentUser?.email}');
       notifyListeners();
     }
   }
@@ -189,10 +200,32 @@ class AuthProvider with ChangeNotifier {
   // Reload user data
   Future<void> reloadUser() async {
     try {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+
       _currentUser = await _authService.getCurrentUserData();
+
+      // If still null, try to create the document
+      if (_currentUser == null && _authService.currentUser != null) {
+        print('AuthProvider: Attempting to create missing user document...');
+        await _authService.ensureUserDocumentExists();
+        _currentUser = await _authService.getCurrentUserData();
+      }
+
+      _isLoading = false;
+
+      if (_currentUser == null) {
+        _errorMessage =
+            'Could not load user profile. Please try logging in again.';
+      }
+
       notifyListeners();
     } catch (e) {
       print('Error reloading user: $e');
+      _errorMessage = 'Error: $e';
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
