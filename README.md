@@ -89,8 +89,8 @@ monitoring, sleep tracking, GPS safety features, and doctor-patient communicatio
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/health_wellness.git
-cd health_wellness
+git clone https://github.com/junaid4jd/health-wellness-flutter.git
+cd health-wellness-flutter
 ```
 
 ### 2. Install Dependencies
