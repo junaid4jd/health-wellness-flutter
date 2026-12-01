@@ -222,7 +222,7 @@ Test with:
 
 - ✅ Patient account
 - ✅ Doctor account (if available)
-- ✅ Admin account (`admin@healthwellness.com` / `REMOVED_PASSWORD`)
+- ✅ Admin account (`admin@healthwellness.com` / password set via `--dart-define=ADMIN_PASSWORD`)
 
 ---
 

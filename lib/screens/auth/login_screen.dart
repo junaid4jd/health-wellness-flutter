@@ -19,9 +19,10 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _rememberMe = false;
   bool _isLoading = false;
 
-  // Static admin credentials
+  // Static admin credentials. The password is supplied at build time and never committed:
+  //   flutter run --dart-define=ADMIN_PASSWORD=<strong-password>
   static const String ADMIN_EMAIL = 'admin@healthwellness.com';
-  static const String ADMIN_PASSWORD = 'REMOVED_PASSWORD';
+  static const String ADMIN_PASSWORD = String.fromEnvironment('ADMIN_PASSWORD');
 
   @override
   void dispose() {
@@ -39,7 +40,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email == ADMIN_EMAIL && password == ADMIN_PASSWORD) {
+    if (ADMIN_PASSWORD.isNotEmpty &&
+        email == ADMIN_EMAIL &&
+        password == ADMIN_PASSWORD) {
       // Use static admin login instead of Firebase
       await _handleStaticAdminLogin();
       return;
